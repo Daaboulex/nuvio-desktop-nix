@@ -55,6 +55,11 @@ let
         if [ -e /dev/dri ]; then
           pass_device /dev/dri
         fi
+        for node in /dev/nvidia* /dev/nvidia-caps/*; do
+          if [ -c "$node" ]; then
+            pass_device "$node"
+          fi
+        done
         for node in /dev/input/event* /dev/input/js*; do
           if [ -c "$node" ] && udev_says "$node" ID_INPUT_JOYSTICK=1; then
             pass_device "$node"

@@ -4,16 +4,13 @@
     "type": "custom"
   },
   "packageFile": "package.nix",
-  "platforms": {
-    "x86_64-linux": "the Gradle dependency lock holds the aarch64 native libraries only"
-  },
-  "description": "Nuvio Desktop packaged for NixOS - open-source media app built from source for aarch64, updater and crash reports off",
+  "description": "Nuvio Desktop packaged for NixOS - open-source media app built from source and kept in a sandbox",
   "topics": [
     "nix",
     "nixos",
     "flake",
     "nuvio",
     "media-player",
-    "aarch64"
+    "sandbox"
   ]
 }

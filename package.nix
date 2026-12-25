@@ -1,6 +1,7 @@
 {
   lib,
   stdenv,
+  callPackage,
   fetchFromGitHub,
   fetchurl,
   runCommand,
@@ -55,6 +56,7 @@ let
     url = "mirror://maven/org/slf4j/slf4j-simple/2.0.17/slf4j-simple-2.0.17.jar";
     hash = "sha256-3f6lmsB0xtPiSsLDhiLS2WOJXhf3CzjtS9rk14C+aWQ=";
   };
+  usenetEngine = callPackage ./usenet-engine.nix { };
   desktopId = "com.nuvio.media.desktop";
   version = "0.1.45-beta";
   release = fetchurl {
@@ -125,6 +127,13 @@ stdenv.mkDerivation (finalAttrs: {
     substituteInPlace scripts/linux/linux-shortcut-definition.sh \
       --replace-fail 'STARTUP_WM_CLASS="com-nuvio-app-MainKt"' 'STARTUP_WM_CLASS="${desktopId}"'
 
+    substituteInPlace composeApp/build.gradle.kts \
+      --replace-fail 'isLinuxHost && isX64Host -> "linux-x64"' 'isLinuxHost && isX64Host -> null'
+
+    substituteInPlace composeApp/src/desktopMain/kotlin/com/nuvio/app/features/usenet/UsenetEngineHost.desktop.kt \
+      --replace-fail 'DesktopHostOs.WINDOWS, DesktopHostOs.LINUX -> x64' 'DesktopHostOs.LINUX -> true
+            DesktopHostOs.WINDOWS -> x64'
+
     substituteInPlace settings.gradle.kts \
       --replace-fail 'include(":androidApp")' "" \
       --replace-fail 'include(":baselineprofile")' ""
@@ -175,6 +184,10 @@ stdenv.mkDerivation (finalAttrs: {
   preGradleUpdate = ''
     export ANDROID_USER_HOME="$(mktemp -d)"
   '';
+  postGradleUpdate = ''
+    gradle -Dos.arch=${if stdenv.hostPlatform.isx86_64 then "aarch64" else "amd64"} \
+      :composeApp:dependencies --configuration desktopRuntimeClasspath >/dev/null
+  '';
   gradleFlags = [
     "-Dfile.encoding=utf-8"
     "--no-configuration-cache"
@@ -224,6 +237,7 @@ stdenv.mkDerivation (finalAttrs: {
       --add-flags "-Dcompose.application.configure.swing.globals=true" \
       --add-flags "-Dskiko.library.path=$out/lib/app" \
       --add-flags "-Djna.library.path=${lib.makeLibraryPath [ SDL2 ]}" \
+      --add-flags "-Dnuvio.usenet.engine=${lib.getExe usenetEngine}" \
       --add-flags "-Djdk.gtk.version=0" \
       --add-flags "--add-opens=java.desktop/java.awt=ALL-UNNAMED" \
       --add-flags "--add-opens=java.desktop/java.awt.event=ALL-UNNAMED" \
@@ -242,7 +256,7 @@ stdenv.mkDerivation (finalAttrs: {
     runHook postInstall
   '';
 
-  passthru = { inherit buildConstants; };
+  passthru = { inherit buildConstants usenetEngine; };
 
   meta = {
     description = "Open-source media app that turns your own sources into a library";
@@ -255,6 +269,9 @@ stdenv.mkDerivation (finalAttrs: {
       binaryBytecode
       binaryNativeCode
     ];
-    platforms = [ "aarch64-linux" ];
+    platforms = [
+      "aarch64-linux"
+      "x86_64-linux"
+    ];
   };
 })

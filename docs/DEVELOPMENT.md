@@ -16,9 +16,11 @@ nix build .#default
 scripts/update.sh
 ```
 
-It reads upstream's newest release, sets the version and both hashes in
-[package.nix](../package.nix), records the dependency lock again, then runs the
-checks and builds the app. It changes nothing when no newer release exists.
+It reads upstream's newest release, sets the version and hashes in
+[package.nix](../package.nix) and, when upstream moved its Usenet engine, in
+[usenet-engine.nix](../usenet-engine.nix). Then it records the dependency lock
+again, runs the checks and builds the app. It changes nothing when no newer
+release exists.
 
 Then start the app and play a video.
 

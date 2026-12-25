@@ -21,6 +21,10 @@ line fails the build and names it.
   when one reaches the output.
 - The Android subprojects leave the Gradle build. They need the Android SDK
   and the desktop app uses nothing from them.
+- The Usenet engine is built from its own source
+  ([usenet-engine.nix](../usenet-engine.nix)) and handed to the app by path.
+  Upstream packs a prebuilt x86 program into the app, which finds no loader on
+  NixOS, and has none for ARM.
 - Upstream's prebuilt engine libraries are removed before the build, so none
   can reach the output.
 - The macOS and Windows libraries are dropped as the source is downloaded.
@@ -54,8 +58,8 @@ reports nothing, and its setting for crash reports disappears. The
 
 `deps.json` records every file Gradle downloads, with its hash. It also holds
 the two speech-library files upstream's build downloads from a release page.
-The lock is recorded on aarch64 and holds that machine's native libraries
-only, which is why the flake builds for no other system.
+One of those files is named after the processor, so the lock is recorded in two
+passes: the build itself, then its dependency list as the other processor.
 
 ## Java
 

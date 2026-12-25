@@ -8,6 +8,20 @@ output() {
     echo "$1=$2"
   fi
 }
+refresh_hash() {
+  local attribute=$1 file=$2 old=$3 output new
+  local placeholder="sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+  sed -i "s|$old|$placeholder|" "$file"
+  if output=$(nix build ".#unconfined.$attribute" --no-link 2>&1); then
+    fail "hash-extraction" "$attribute was accepted with a placeholder hash"
+  fi
+  new=$(sed -n "s/^ *got: *\(sha256-.*\)\$/\1/p" <<<"$output")
+  if [ -z "$new" ]; then
+    printf "%s\n" "$output" >&2
+    fail "hash-extraction" "$attribute gave no hash; the output is above"
+  fi
+  sed -i "s|$placeholder|$new|" "$file"
+}
 fail() {
   echo "::error::$2" >&2
   output "updated" "false"
@@ -61,17 +75,24 @@ if ! jq -e --arg tag "$latest" --arg asset "$asset" \
 fi
 echo "==> $current -> $latest" >&2
 new_release_hash=$(nix store prefetch-file --json "https://github.com/$owner/$repo/releases/download/$latest/$asset" | jq -r '.hash')
-placeholder="sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
-sed -i "s|^  version = \"$current\";\$|  version = \"$latest\";|; s|$release_hash|$new_release_hash|; s|$source_hash|$placeholder|" "$package_file"
-if fetched=$(nix build .#unconfined.src --no-link 2>&1); then
-  fail "hash-extraction" "the source of $latest was accepted with a placeholder hash"
+sed -i "s|^  version = \"$current\";\$|  version = \"$latest\";|; s|$release_hash|$new_release_hash|" "$package_file"
+refresh_hash src "$package_file" "$source_hash"
+
+engine_file=usenet-engine.nix
+engine=$(sed -n 's/^  version = "\(.*\)";$/\1/p' "$engine_file")
+source=$(nix build .#unconfined.src --no-link --print-out-paths)
+new_engine=$(sed -n 's/^val usenetEngineRelease = "usenet-desktop-\(.*\)"$/\1/p' "$source/composeApp/build.gradle.kts")
+if [ -z "$new_engine" ]; then
+  fail "version-read" "the source of $latest names no Usenet engine release where this script reads it"
 fi
-new_source_hash=$(sed -n 's/^ *got: *\(sha256-.*\)$/\1/p' <<<"$fetched")
-if [ -z "$new_source_hash" ]; then
-  printf '%s\n' "$fetched" >&2
-  fail "hash-extraction" "the source of $latest gave no hash; the output is above"
+if [ "$new_engine" != "$engine" ]; then
+  echo "==> Usenet engine $engine -> $new_engine" >&2
+  engine_source_hash=$(sed -n 's/^    hash = "\(.*\)";$/\1/p' "$engine_file")
+  engine_vendor_hash=$(sed -n 's/^  vendorHash = "\(.*\)";$/\1/p' "$engine_file")
+  sed -i "s|^  version = \"$engine\";\$|  version = \"$new_engine\";|" "$engine_file"
+  refresh_hash usenetEngine.src "$engine_file" "$engine_source_hash"
+  refresh_hash usenetEngine.goModules "$engine_file" "$engine_vendor_hash"
 fi
-sed -i "s|$placeholder|$new_source_hash|" "$package_file"
 
 lock_updater=$(nix build .#unconfined.mitmCache.updateScript --no-link --print-out-paths)
 if ! "$lock_updater"; then
