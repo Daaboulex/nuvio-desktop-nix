@@ -4,7 +4,7 @@
 
 | | |
 | --- | --- |
-| **Systems** | `aarch64-linux`, and `x86_64-linux`, tried in emulation only |
+| **Systems** | `aarch64-linux` and `x86_64-linux`; CI builds and starts the app on both |
 | **Desktop** | Any Wayland session |
 | **Left out** | Torrent client, self-updater, crash reports |
 
@@ -50,6 +50,7 @@ To try it first, from a clone: `nix run .#default`
 - These need something outside the sandbox and do nothing: subtitle font import, the downloads folder button, external players, Discord status.
 - A torrent plays only through a debrid service.
 - X11 sessions are not supported.
+- Hardware video decoding is proven on `aarch64-linux` only.
 - On ARM, subtitles cannot be synced by audio: upstream ships that library for x86 only.
 
 ## When something does not work
