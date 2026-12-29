@@ -57,7 +57,7 @@ To try it first, from a clone: `nix run .#default`
 | Command | Shows |
 | --- | --- |
 | `nuvio` | The app's log, in the terminal |
-| `NUVIO_BRIDGE_DEBUG=1 nuvio` | The player's log too, with the decoder each video uses |
+| `NUVIO_BRIDGE_DEBUG=1 nuvio` | The player's log too, with the decoder each video uses and full links, so do not share it |
 
 ## More
 

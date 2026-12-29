@@ -19,6 +19,12 @@ line fails the build and names it.
   switch off at build time the button, the setting and torrent downloads are
   gone, and no engine library is packaged. The `no-torrent-engine` check fails
   when one reaches the output.
+- A link in the app's output keeps its host and loses the rest. Upstream logs
+  the address of every addon it loads, and a private addon carries its key in
+  that address, so the key ended up in the system log. The output streams cut it
+  ([HostOnlyLinksStream.kt](../HostOnlyLinksStream.kt)), so a new log line in a
+  later release is covered too. The `log-holds-no-private-link` check starts the
+  app with such an address and fails when the log holds more than the host.
 - The Android subprojects leave the Gradle build. They need the Android SDK
   and the desktop app uses nothing from them.
 - The Usenet engine is built from its own source

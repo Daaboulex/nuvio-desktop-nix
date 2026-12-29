@@ -57,6 +57,52 @@
             ffmpeg -v error -f lavfi -i testsrc=size=320x180:rate=10:duration=90 -f matroska "$out"
           '';
           probeDeclared = sandbox.wrap "nuvio-sandbox-probe-declared" (pkgs.lib.getExe probe);
+          startsBare =
+            {
+              name,
+              prepare,
+              arguments ? [ ],
+              wanted,
+              unlessSeen,
+              eachSecond ? "",
+            }:
+            inputs.std.lib.guiStartsBare {
+              inherit pkgs;
+              seconds = 60;
+              app = pkgs.writeShellApplication {
+                inherit name;
+                runtimeInputs = [
+                  pkgs.coreutils
+                  pkgs.gnugrep
+                  pkgs.xwayland-satellite
+                ];
+                text = ''
+                  export DISPLAY=:42
+                  export __EGL_VENDOR_LIBRARY_FILENAMES=${pkgs.mesa}/share/glvnd/egl_vendor.d/50_mesa.json
+                  export __GLX_VENDOR_LIBRARY_NAME=mesa LIBGL_DRIVERS_PATH=${pkgs.mesa}/lib/dri LD_LIBRARY_PATH=${pkgs.mesa}/lib
+                  ${prepare}
+                  xwayland-satellite "$DISPLAY" -nolisten local &
+                  until [ -S /tmp/.X11-unix/X42 ]; do sleep 0.1; done
+                  ${self'.packages.unconfined}/libexec/nuvio-unsandboxed ${pkgs.lib.escapeShellArgs arguments} >"$HOME/log" 2>&1 &
+                  app=$!
+                  until grep -qF ${pkgs.lib.escapeShellArg wanted} "$HOME/log"; do
+                    if [ "$SECONDS" -ge 45 ]; then
+                      cat "$HOME/log"
+                      echo ${pkgs.lib.escapeShellArg unlessSeen}
+                      exit 1
+                    fi
+                    sleep 1
+                  done
+                  while kill -0 "$app"; do
+                    ${eachSecond}
+                    sleep 1
+                  done
+                  cat "$HOME/log"
+                  echo "the app stopped by itself"
+                  exit 1
+                '';
+              };
+            };
         in
         {
           packages = {
@@ -92,39 +138,29 @@
             touch "$out"
           '';
 
-          checks.player-starts-bare = inputs.std.lib.guiStartsBare {
-            inherit pkgs;
-            seconds = 60;
-            app = pkgs.writeShellApplication {
-              name = "nuvio-player-start";
-              runtimeInputs = [
-                pkgs.coreutils
-                pkgs.gnugrep
-                pkgs.xwayland-satellite
-              ];
-              text = ''
-                export DISPLAY=:42
-                export __EGL_VENDOR_LIBRARY_FILENAMES=${pkgs.mesa}/share/glvnd/egl_vendor.d/50_mesa.json
-                export __GLX_VENDOR_LIBRARY_NAME=mesa LIBGL_DRIVERS_PATH=${pkgs.mesa}/lib/dri LD_LIBRARY_PATH=${pkgs.mesa}/lib
-                export NUVIO_BRIDGE_DEBUG=1 NUVIO_DESKTOP_SMOKE_PLAYER_URL=${clip}
-                xwayland-satellite "$DISPLAY" -nolisten local &
-                until [ -S /tmp/.X11-unix/X42 ]; do sleep 0.1; done
-                ${self'.packages.unconfined}/libexec/nuvio-unsandboxed >"$HOME/log" 2>&1 &
-                app=$!
-                until grep -q 'overlay cursor hidden' "$HOME/log"; do
-                  if [ "$SECONDS" -ge 45 ]; then
-                    cat "$HOME/log"
-                    echo "the player's controls page never asked to hide itself, so it did not load"
-                    exit 1
-                  fi
-                  sleep 1
-                done
-                wait "$app"
-                cat "$HOME/log"
-                echo "the app stopped by itself"
+          checks.player-starts-bare = startsBare {
+            name = "nuvio-player-start";
+            prepare = "export NUVIO_BRIDGE_DEBUG=1 NUVIO_DESKTOP_SMOKE_PLAYER_URL=${clip}";
+            wanted = "overlay cursor hidden";
+            unlessSeen = "the player's controls page never asked to hide itself, so it did not load";
+          };
+
+          checks.log-holds-no-private-link = startsBare {
+            name = "nuvio-addon-link-start";
+            prepare = ''
+              mkdir -p "$XDG_CONFIG_HOME/nuvio"
+              echo "anonymous_user_id=guest" >"$XDG_CONFIG_HOME/nuvio/nuvio_auth.properties"
+              echo 'profiles={"userId":"guest","profiles":[{}]}' >"$XDG_CONFIG_HOME/nuvio/nuvio_profiles.properties"
+            '';
+            arguments = [ "stremio://addon.invalid/private-part/manifest.json" ];
+            wanted = "rawUrl=https://addon.invalid/";
+            unlessSeen = "the app never logged the addon link it was started with, so this check proves nothing";
+            eachSecond = ''
+              if grep -E '://[^/[:space:]]+/[^.[:space:]]' "$HOME/log"; then
+                echo "the log holds more of a link than its host, and an addon's link is a secret"
                 exit 1
-              '';
-            };
+              fi
+            '';
           };
 
           checks.overlay-resolves =

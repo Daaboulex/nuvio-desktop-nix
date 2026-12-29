@@ -117,7 +117,11 @@ stdenv.mkDerivation (finalAttrs: {
       --replace-fail 'inAppUpdaterEnabled: Boolean = true' 'inAppUpdaterEnabled: Boolean = false' \
       --replace-fail 'p2pEnabled: Boolean = true' 'p2pEnabled: Boolean = false'
 
+    cp --no-preserve=mode ${./HostOnlyLinksStream.kt} composeApp/src/desktopMain/kotlin/com/nuvio/app/HostOnlyLinksStream.kt
     substituteInPlace composeApp/src/desktopMain/kotlin/com/nuvio/app/Main.kt \
+      --replace-fail 'fun main(args: Array<String>) {' 'fun main(args: Array<String>) {
+    System.setOut(HostOnlyLinksStream(System.out))
+    System.setErr(HostOnlyLinksStream(System.err))' \
       --replace-fail '    installDesktopOpenUriHandler()' '    java.awt.Toolkit.getDefaultToolkit().javaClass.getDeclaredField("awtAppClassName").apply { isAccessible = true }.set(null, "${desktopId}")
     installDesktopOpenUriHandler()'
 
