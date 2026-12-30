@@ -105,6 +105,10 @@ owns. The portal's call for opening a file is left out, because the app could
 have a file it wrote opened by a program outside. The button for the downloads
 folder needs that call and does nothing.
 
+During playback the app also starts `systemd-inhibit`, which needs the system
+bus and finds none in here. Nothing is lost by that: on Plasma and GNOME the
+idle inhibitors above hold off the suspend after idle time as well as the lock.
+
 `/sys` is visible and read-only: the GPU driver, the decoder and the controller
 library look their devices up there. The machine id is a constant, because the
 media-key library needs one and the real one identifies the machine.
