@@ -118,6 +118,12 @@
             unconfined = pkgs.callPackage ./package.nix { };
             sandbox-proof = pkgs.writeShellApplication {
               name = "nuvio-sandbox-proof";
+              meta = {
+                description = "Try what Nuvio's sandbox must allow and refuse, inside it and outside";
+                homepage = "https://github.com/Daaboulex/nuvio-desktop-nix";
+                license = pkgs.lib.licenses.mit;
+                platforms = pkgs.lib.platforms.linux;
+              };
               text = ''
                 host_net_ns=$(readlink /proc/self/ns/net)
                 if [ -e /dev/dri ]; then host_has_dri=yes; else host_has_dri=no; fi
