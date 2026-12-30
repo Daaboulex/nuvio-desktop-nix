@@ -17,6 +17,7 @@
   pkg-config,
   wrapGAppsHook3,
   fontconfig,
+  glib,
   glib-networking,
   gst_all_1,
   gtk3,
@@ -232,7 +233,12 @@ stdenv.mkDerivation (finalAttrs: {
       --inherit-argv0 \
       --set _JAVA_AWT_WM_NONREPARENTING 1 \
       --set JAVA_HOME ${jre.home} \
-      --suffix PATH : ${lib.makeBinPath [ xdg-utils ]} \
+      --suffix PATH : ${
+        lib.makeBinPath [
+          glib
+          xdg-utils
+        ]
+      } \
       "''${gappsWrapperArgs[@]}" \
       --prefix XDG_DATA_DIRS : ${shared-mime-info}/share \
       --add-flags "-Djava.library.path=${lib.makeLibraryPath finalAttrs.buildInputs}" \
@@ -240,7 +246,12 @@ stdenv.mkDerivation (finalAttrs: {
       --add-flags "-Dcompose.application.resources.dir=$out/lib/app/resources" \
       --add-flags "-Dcompose.application.configure.swing.globals=true" \
       --add-flags "-Dskiko.library.path=$out/lib/app" \
-      --add-flags "-Djna.library.path=${lib.makeLibraryPath [ SDL2 ]}" \
+      --add-flags "-Djna.library.path=${
+        lib.makeLibraryPath [
+          SDL2
+          glib
+        ]
+      }" \
       --add-flags "-Dnuvio.usenet.engine=${lib.getExe usenetEngine}" \
       --add-flags "-Djdk.gtk.version=0" \
       --add-flags "--add-opens=java.desktop/java.awt=ALL-UNNAMED" \
