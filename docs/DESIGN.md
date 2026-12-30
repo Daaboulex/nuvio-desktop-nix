@@ -77,9 +77,10 @@ Java 17. The build gives Gradle both and forbids it to download one.
 The app shows web content, runs addon scrapers written in JavaScript and keeps
 its sign-in tokens in plain files, so it starts inside bubblewrap with an empty
 home, a cleared environment and its own two folders. [sandbox.nix](../sandbox.nix)
-declares what it may reach with [jail.nix](https://git.sr.ht/~alexdavid/jail.nix),
-which writes the launcher. `package.nix` builds the app with no launcher of its
-own, and the flake's default package is that app behind the declared one.
+declares what it may reach, and the packaging standard's
+[sandbox](https://github.com/Daaboulex/nix-packaging-standard/blob/main/docs/packaging/sandbox.md)
+writes the launcher. `package.nix` builds the app with no sandbox, and the
+flake's default package is that app behind the declared one.
 
 The app is an X11 program, and the session's X server would let it read every
 other X11 program's windows and keys. The launcher starts an X server for the
@@ -111,11 +112,8 @@ media-key library needs one and the real one identifies the machine.
 Java preferences are pointed into the app's config folder, because the
 sandbox's home does not outlast the app.
 
-The path to the locale archive is passed in resolved. Without it the Java
-runtime falls back to ASCII for file names, and a title with an accent cannot
-be saved.
-
 No check can run bubblewrap inside the Nix build sandbox, so the proof runs in
-a desktop session: `nix run .#sandbox-proof` starts a probe inside the sandbox
-that tests what an app in there can see and reach, then runs the same probe
-with no sandbox, which has to fail.
+a virtual machine with a Plasma session, `vm.sandboxed-plasma`. A probe inside
+the sandbox tests what an app in there can see and reach, and the same probe
+with no sandbox has to fail. Then the app opens its window from inside the
+sandbox and plays a video. CI runs it on x86_64.

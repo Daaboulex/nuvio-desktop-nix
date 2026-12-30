@@ -1,25 +1,9 @@
 {
-  jailLib,
+  std,
   pkgs,
 }:
 let
-  jail = jailLib.extend {
-    inherit pkgs;
-    basePermissions =
-      combinators: with combinators; [
-        (unsafe-add-raw-args ''--proc /proc --dev /dev --tmpfs /tmp --tmpfs "$HOME" --clearenv'')
-        (fwd-env "HOME")
-        (add-pkg-deps [ pkgs.coreutils ])
-        bind-nix-store-runtime-closure
-      ];
-  };
-
   passedWhenSet = [
-    "LANG"
-    "LC_ALL"
-    "TZ"
-    "XCURSOR_SIZE"
-    "GTK_THEME"
     "NUVIO_BRIDGE_DEBUG"
     "NUVIO_MPV_GPU_CONTEXT"
     "NUVIO_MPV_HWDEC"
@@ -36,12 +20,12 @@ let
       time-zone
       (readonly "/sys")
       (tmpfs "/run")
+      graphics
       (add-runtime ''
         config_home="''${XDG_CONFIG_HOME:-$HOME/.config}"
         cache_home="''${XDG_CACHE_HOME:-$HOME/.cache}"
         runtime_dir="''${XDG_RUNTIME_DIR:?XDG_RUNTIME_DIR is not set, so there is no session to attach to}"
         : "''${WAYLAND_DISPLAY:?WAYLAND_DISPLAY is not set: the app needs a Wayland session, which its own X server draws into}"
-        export DBUS_SESSION_BUS_ADDRESS="''${DBUS_SESSION_BUS_ADDRESS:-unix:path=$runtime_dir/bus}"
         state="$config_home/nuvio"
         cache="$cache_home/nuvio"
         mkdir -p "$state" "$cache"
@@ -52,14 +36,6 @@ let
         pass_device() {
           RUNTIME_ARGS+=(--dev-bind "$1" "$1")
         }
-        if [ -e /dev/dri ]; then
-          pass_device /dev/dri
-        fi
-        for node in /dev/nvidia* /dev/nvidia-caps/*; do
-          if [ -c "$node" ]; then
-            pass_device "$node"
-          fi
-        done
         for node in /dev/input/event* /dev/input/js*; do
           if [ -c "$node" ] && udev_says "$node" ID_INPUT_JOYSTICK=1; then
             pass_device "$node"
@@ -93,18 +69,8 @@ let
             break
           fi
         done
-
-        if [ -n "''${LOCALE_ARCHIVE:-}" ] && [ -e "$LOCALE_ARCHIVE" ]; then
-          locale_archive=$(readlink -f "$LOCALE_ARCHIVE")
-          RUNTIME_ARGS+=(--ro-bind "$locale_archive" "$locale_archive" --setenv LOCALE_ARCHIVE "$locale_archive")
-        fi
       '')
       (unsafe-add-raw-args ''--dir "$runtime_dir"'')
-      (add-cleanup ''
-        if [ -n "''${PROXIED_DBUS_SOCKET_DIR-}" ]; then
-          rm -rf "$PROXIED_DBUS_SOCKET_DIR"
-        fi
-      '')
       (readwrite (noescape ''"$state"''))
       (readwrite (noescape ''"$cache"''))
       (write-text "/etc/machine-id" "${builtins.hashString "md5" "nuvio"}\n")
@@ -135,7 +101,7 @@ let
       (set-env "JAVA_TOOL_OPTIONS" (noescape ''"-Djava.util.prefs.userRoot=$state/java-prefs"''))
       (set-env "NIXOS_XDG_OPEN_USE_PORTAL" "1")
       (set-env "NO_AT_BRIDGE" "1")
-      (dbus {
+      (session-bus {
         call = [
           "org.freedesktop.portal.Desktop=org.freedesktop.portal.OpenURI.OpenURI@/org/freedesktop/portal/desktop"
           "org.freedesktop.portal.Desktop=org.freedesktop.DBus.Introspectable.Introspect@/org/freedesktop/portal/desktop"
@@ -153,28 +119,16 @@ let
       "/etc/nsswitch.conf"
       "/etc/resolv.conf"
       "/etc/ssl"
-      "/run/opengl-driver"
     ]
     ++ map try-fwd-env passedWhenSet;
 in
 {
   inherit passedWhenSet;
-  wrap = name: entry: jail name entry permissions;
+  wrap = name: program: std.jail { inherit pkgs; } name program permissions;
   confine =
     app:
-    pkgs.runCommand "${app.pname}-${app.version}"
-      {
-        inherit (app) pname version;
-        passthru.unconfined = app;
-        meta = app.meta // {
-          mainProgram = "nuvio";
-        };
-      }
-      ''
-        mkdir -p $out/bin
-        ln -s ${app}/share $out/share
-        ln -s ${
-          pkgs.lib.getExe (jail "nuvio" "${app}/libexec/nuvio-unsandboxed" permissions)
-        } $out/bin/nuvio
-      '';
+    std.sandboxed {
+      inherit pkgs permissions;
+      package = app;
+    };
 }

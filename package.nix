@@ -211,7 +211,7 @@ stdenv.mkDerivation (finalAttrs: {
   installPhase = ''
     runHook preInstall
 
-    mkdir -p $out/{lib,libexec,share/{applications,metainfo}}
+    mkdir -p $out/{lib,share/{applications,metainfo}}
 
     cp -r composeApp/build/compose/binaries/main-release/app/Nuvio/lib/app $out/lib/
 
@@ -232,7 +232,7 @@ stdenv.mkDerivation (finalAttrs: {
         $out/share/icons/hicolor/''${size}x''${size}/apps/${desktopId}.png
     done
 
-    makeBinaryWrapper ${jre}/bin/java $out/libexec/nuvio-unsandboxed \
+    makeBinaryWrapper ${jre}/bin/java $out/bin/nuvio \
       --inherit-argv0 \
       --set _JAVA_AWT_WM_NONREPARENTING 1 \
       --set JAVA_HOME ${jre.home} \
@@ -282,6 +282,7 @@ stdenv.mkDerivation (finalAttrs: {
     downloadPage = "https://github.com/NuvioMedia/NuvioDesktop/releases";
     changelog = "https://github.com/NuvioMedia/NuvioDesktop/releases/tag/${finalAttrs.version}";
     license = lib.licenses.gpl3Only;
+    mainProgram = "nuvio";
     sourceProvenance = with lib.sourceTypes; [
       fromSource
       binaryBytecode

@@ -26,7 +26,13 @@ Then start the app and play a video.
 
 ## Prove the sandbox
 
-In a desktop session:
+CI does it in a virtual machine on x86_64. On any machine with KVM:
+
+```bash
+nix build -L .#vm.sandboxed-plasma
+```
+
+The probe alone, in your own desktop session, where it meets your real devices:
 
 ```bash
 nix run .#sandbox-proof

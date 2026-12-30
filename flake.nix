@@ -13,7 +13,6 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.git-hooks.follows = "git-hooks";
     };
-    jail-nix.url = "git+https://git.sr.ht/~alexdavid/jail.nix";
   };
 
   outputs =
@@ -35,7 +34,7 @@
         }:
         let
           sandbox = import ./sandbox.nix {
-            jailLib = inputs.jail-nix.lib;
+            std = inputs.std.lib;
             inherit pkgs;
           };
           probe = pkgs.writeShellApplication {
@@ -69,6 +68,15 @@
             inputs.std.lib.guiStartsBare {
               inherit pkgs;
               seconds = 60;
+              absent =
+                pkgs.lib.genAttrs [ "mpv" "vlc" ] (_: "a player of your own to hand a video to, when you have one")
+                // pkgs.lib.genAttrs [ "libcuda.so.1" "libvdpau_nvidia.so" "libvdpau_nvidia.so.1" ] (
+                  _: "it comes with the NVIDIA driver"
+                )
+                // {
+                  "libquickjs.so" = "the script engine unpacks its own from its archive when the system has none";
+                  "libX11.so" = "the app asks for libX11.so.6 next, which Java has loaded by then";
+                };
               app = pkgs.writeShellApplication {
                 inherit name;
                 runtimeInputs = [
@@ -83,7 +91,7 @@
                   ${prepare}
                   xwayland-satellite "$DISPLAY" -nolisten local &
                   until [ -S /tmp/.X11-unix/X42 ]; do sleep 0.1; done
-                  ${self'.packages.unconfined}/libexec/nuvio-unsandboxed ${pkgs.lib.escapeShellArgs arguments} >"$HOME/log" 2>&1 &
+                  ${self'.packages.unconfined}/bin/nuvio ${pkgs.lib.escapeShellArgs arguments} >"$HOME/log" 2>&1 &
                   app=$!
                   until grep -qF ${pkgs.lib.escapeShellArg wanted} "$HOME/log"; do
                     if [ "$SECONDS" -ge 45 ]; then
@@ -163,6 +171,42 @@
             '';
           };
 
+          std.vm.sandboxed = {
+            desktops = [ "plasma" ];
+            nodes.machine = {
+              nix.enable = true;
+              virtualisation.memorySize = 4096;
+              environment.systemPackages = [
+                pkgs.playerctl
+                self'.packages.default
+                self'.packages.sandbox-proof
+              ];
+            };
+            testScript = ''
+              from pathlib import Path
+
+              with subtest("the sandbox gives what is declared and nothing else, which the same probe outside it does not find"):
+                  desktop.run("systemctl --user start xdg-desktop-portal.service")
+                  desktop.run("nuvio-sandbox-proof >/tmp/proof 2>&1 || { grep FAIL /tmp/proof; exit 1; }")
+                  print(machine.succeed("cat /tmp/proof"))
+
+              with subtest("the app opens its window from inside the sandbox and plays a video"):
+                  machine.succeed("install -D -m444 ${clip} /home/alice/.config/nuvio/clip.mkv && chown -R alice /home/alice/.config/nuvio")
+                  desktop.start("env NUVIO_DESKTOP_SMOKE_PLAYER_URL=/home/alice/.config/nuvio/clip.mkv nuvio")
+                  desktop.wait_for_window("com.nuvio.media.desktop", timeout=300)
+                  machine.succeed("pgrep -u alice bwrap")
+                  machine.wait_until_succeeds(
+                      "su - alice -c 'XDG_RUNTIME_DIR=/run/user/1000 playerctl status' | grep -x Playing", timeout=120
+                  )
+                  pictures = set()
+                  for number in range(3):
+                      machine.sleep(3)
+                      machine.screenshot(f"playing-{number}")
+                      pictures.add((Path(machine.out_dir) / f"playing-{number}.png").read_bytes())
+                  assert len(pictures) == 3, "the picture stood still, so no video plays"
+            '';
+          };
+
           checks.overlay-resolves =
             let
               overlaid = import inputs.nixpkgs {
@@ -188,7 +232,7 @@
       flake.overlays.default = final: _prev: {
         nuvio-desktop =
           (import ./sandbox.nix {
-            jailLib = inputs.jail-nix.lib;
+            std = inputs.std.lib;
             pkgs = final;
           }).confine
             (final.callPackage ./package.nix { });
