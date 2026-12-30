@@ -183,6 +183,7 @@
               ];
             };
             testScript = ''
+              from datetime import timedelta
               from pathlib import Path
 
               with subtest("the sandbox gives what is declared and nothing else, which the same probe outside it does not find"):
@@ -196,11 +197,12 @@
                   desktop.wait_for_window("com.nuvio.media.desktop", timeout=300)
                   machine.succeed("pgrep -u alice bwrap")
                   machine.wait_until_succeeds(
-                      "su - alice -c 'XDG_RUNTIME_DIR=/run/user/1000 playerctl status' | grep -x Playing", timeout=120
+                      "su - alice -c 'XDG_RUNTIME_DIR=/run/user/1000 playerctl status' | grep -x Playing",
+                      timeout=timedelta(minutes=2),
                   )
                   pictures = set()
                   for number in range(3):
-                      machine.sleep(3)
+                      machine.sleep(timedelta(seconds=3))
                       machine.screenshot(f"playing-{number}")
                       pictures.add((Path(machine.out_dir) / f"playing-{number}.png").read_bytes())
                   assert len(pictures) == 3, "the picture stood still, so no video plays"
