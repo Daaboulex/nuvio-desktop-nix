@@ -77,7 +77,7 @@
                   pkgs.xwayland-satellite
                 ];
                 text = ''
-                  export DISPLAY=:42
+                  export DISPLAY=:42 XDG_CONFIG_HOME="$HOME/.config" XDG_CACHE_HOME="$HOME/.cache"
                   export __EGL_VENDOR_LIBRARY_FILENAMES=${pkgs.mesa}/share/glvnd/egl_vendor.d/50_mesa.json
                   export __GLX_VENDOR_LIBRARY_NAME=mesa LIBGL_DRIVERS_PATH=${pkgs.mesa}/lib/dri LD_LIBRARY_PATH=${pkgs.mesa}/lib
                   ${prepare}
