@@ -26,6 +26,7 @@
   libx11,
   libxcomposite,
   libxext,
+  libxrandr,
   mpv-unwrapped,
   shared-mime-info,
   webkitgtk_4_1,
@@ -176,6 +177,8 @@ stdenv.mkDerivation (finalAttrs: {
     webkitgtk_4_1
     stdenv.cc.cc.lib
   ];
+  # why: Skiko opens libXrandr by name to read the monitor's refresh rate, and draws at 60 Hz without it
+  appendRunpaths = [ "${lib.getLib libxrandr}/lib" ];
 
   env.JAVA_HOME = gradle.jdk.home;
 
